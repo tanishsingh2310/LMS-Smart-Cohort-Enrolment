@@ -1,6 +1,6 @@
 /* Scoped styles for the cohort enrolment interface. */
 #sc-panel { --sc-blue:#12518c; --sc-orange:#ff6900; --sc-border:#dce4ec; box-sizing:border-box; max-width:1100px; margin:0 auto; padding:24px; background:#fff; color:#243449; font-size:15px; }
-#sc-panel h3 { color:#c54e00; font-size:23px; font-weight:600; margin:0 0 20px; padding-bottom:15px; border-bottom:1px solid var(--sc-border); }
+#sc-panel h3 { color:#f60; font-size:23px; font-weight:600; margin:0 0 20px; padding-bottom:15px; border-bottom:1px solid var(--sc-border); }
 #sc-panel label { font-weight:600; color:#34465a; margin-bottom:6px; }
 #sc-panel .form-control { border:1px solid #c9d4df; border-radius:8px; background:#fff; color:#243449; min-height:42px; box-shadow:none; }
 #sc-panel .form-control:focus { border-color:var(--sc-blue); box-shadow:0 0 0 3px #12518c20; outline:0; }
@@ -25,8 +25,8 @@
 #sc-panel #sc-message:not(:empty) { margin-top:14px; padding:12px; background:#eef5fb; color:#194b77; border:1px solid #d9e8f4; border-radius:8px; }
 #sc-panel .sc-actions { display:flex; justify-content:flex-end; gap:10px; padding-top:16px; margin-top:18px; border-top:1px solid var(--sc-border); }
 #sc-panel .sc-actions .btn { border:1px solid transparent; border-radius:7px; font-weight:600; padding:10px 18px; min-height:42px; box-shadow:none; text-transform:none; }
-#sc-panel .sc-actions .sc-cancel { background:#c54e00; color:#fff; }
-#sc-panel .sc-actions .sc-cancel:hover { background:#a63f00; color:#fff; }
+#sc-panel .sc-actions .sc-cancel { background:#f60; color:#fff; }
+#sc-panel .sc-actions .sc-cancel:hover { background:#f60; color:#fff; }
 #sc-panel .sc-actions .sc-submit { background:#12518c; color:#fff; }
 #sc-panel .sc-actions .sc-submit:not(:disabled):hover { background:#0c3d6d; color:#fff; }
 #sc-panel .sc-actions .sc-submit:disabled { background:#a5b7c8; color:#fff; opacity:1; cursor:not-allowed; }
