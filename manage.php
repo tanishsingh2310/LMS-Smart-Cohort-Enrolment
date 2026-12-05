@@ -8,15 +8,15 @@ require_login($course);
 $context = context_course::instance($id);
 require_capability('enrol/smartcohort:enrol', $context);
 require_capability('moodle/course:viewparticipants', $context);
-require_capability('moodle/role:assign', $context);
 if ($id == SITEID) { throw new moodle_exception('invalidcourseid'); }
 $instance = null;
 if (!enrol_is_enabled('smartcohort')) { throw new moodle_exception('nopermissions','error','','Smart Cohort Enrolment'); }
+$assignable = \enrol_smartcohort\local\access::assignable_roles($context);
+$canenrol = !empty($assignable);
 $cohorts = [];
 foreach (array_merge([$context], $context->get_parent_contexts()) as $ctx) {
-    if (!has_capability('moodle/cohort:view', $ctx)) { continue; }
     foreach ($DB->get_records('cohort', ['contextid'=>$ctx->id], 'name ASC') as $c) {
-        if ($c->visible || has_capability('moodle/cohort:manage', $ctx)) {
+        if (\enrol_smartcohort\local\access::can_view_cohort($c, $context, $ctx)) {
             $cohorts[$c->id] = html_entity_decode(format_string($c->name, true, ['context'=>$ctx]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $cohorts[$c->id] = str_replace('&emp;', '&', $cohorts[$c->id]);
         }
@@ -27,7 +27,13 @@ $action = optional_param('action','',PARAM_ALPHA);
 $cohortid = optional_param('cohort',0,PARAM_INT);
 if ($action !== '') {
     require_sesskey();
-    if (!isset($cohorts[$cohortid])) { throw new moodle_exception('nopermissions','error','','Cohort access'); }
+    if (!isset($cohorts[$cohortid])) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        http_response_code(403);
+        echo json_encode(['message'=>get_string('cohortaccesserror', 'enrol_smartcohort')]);
+        exit;
+    }
     $members = $DB->get_records_sql('SELECT u.* FROM {user} u JOIN {cohort_members} cm ON cm.userid = u.id WHERE cm.cohortid = :cid AND u.deleted = 0', ['cid'=>$cohortid]);
     $existing = $DB->get_records_sql('SELECT DISTINCT ue.userid FROM {user_enrolments} ue JOIN {enrol} e ON e.id = ue.enrolid WHERE e.courseid = :cid', ['cid'=>$id]);
     $result = [];
@@ -44,7 +50,15 @@ if ($action !== '') {
         $result = ['hasstudents'=>$hasstudents, 'members'=>$result];
     } else if ($action === 'enrol' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $selected = array_unique(optional_param_array('users', [], PARAM_INT));
-        $assignable = get_assignable_roles($context, ROLENAME_ORIGINAL);
+        // Re-evaluate on each write; a client cannot override this permission check.
+        $assignable = \enrol_smartcohort\local\access::assignable_roles($context);
+        if (!$assignable) {
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            http_response_code(403);
+            echo json_encode(['message'=>get_string('noroleaccess', 'enrol_smartcohort')]);
+            exit;
+        }
         $system = context_system::instance();
         $plugin = enrol_get_plugin('smartcohort');
         $result = ['success'=>0,'skipped'=>0,'errors'=>[]];
@@ -52,7 +66,7 @@ if ($action !== '') {
             if (!isset($members[$uid]) || $members[$uid]->suspended || isset($existing[$uid]) || is_siteadmin($uid) || isguestuser($uid)) { $result['skipped']++; continue; }
             $roles = array_unique(array_map(static function($r) { return (int)$r->roleid; }, get_user_roles($system,$uid,false)));
             if (!$roles || array_diff($roles,array_keys($assignable))) {
-                $result['skipped']++; $result['errors'][] = fullname($members[$uid]).': no valid assignable system role or role set.'; continue;
+                $result['skipped']++; $result['errors'][] = fullname($members[$uid]).': '.get_string(!$roles ? 'nosystemrole' : 'roleblocked', 'enrol_smartcohort'); continue;
             }
             // Serialize requests from this plugin for the same course and user.
             $factory = \core\lock\lock_config::get_lock_factory('enrol_smartcohort');
@@ -80,11 +94,13 @@ $PAGE->set_context($context);
 $PAGE->set_pagelayout('embedded');
 $PAGE->set_title('Smart Cohort Enrolment');
 $PAGE->set_heading('Smart Cohort Enrolment');
-$PAGE->requires->js(new moodle_url('/enrol/smartcohort/manage.js', ['v'=>2026120504]));
+$PAGE->requires->js(new moodle_url('/enrol/smartcohort/manage.js', ['v'=>2026120505]));
 echo $OUTPUT->header();
 ?>
-<div class="sc-panel" id="sc-panel" data-sesskey="<?=s(sesskey())?>" data-id="<?=$id?>" data-return="<?=s((new moodle_url('/user/index.php',['id'=>$id]))->out(false))?>">
+<div class="sc-panel" id="sc-panel" data-sesskey="<?=s(sesskey())?>" data-id="<?=$id?>" data-can-enrol="<?=$canenrol ? 1 : 0?>" data-return="<?=s((new moodle_url('/user/index.php',['id'=>$id]))->out(false))?>">
 <h3>Smart Cohort Enrolment</h3>
+<?php if (!$canenrol) { ?><div class="sc-access-warning" role="status"><?=s(get_string('noroleaccess', 'enrol_smartcohort'))?></div><?php } ?>
+<?php if (!$cohorts) { ?><div class="sc-access-warning" role="status"><?=s(get_string('nocohortsaccess', 'enrol_smartcohort'))?></div><?php } ?>
 <label for="sc-cohort">Select cohort</label>
 <input type="search" id="sc-cohortsearch" placeholder="Search cohorts" class="form-control mb-2">
 <select id="sc-cohort" class="form-control mb-3"><option value="">Select a cohort</option><?php foreach($cohorts as $cid=>$name) { ?><option value="<?=$cid?>"><?=s($name)?></option><?php } ?></select>

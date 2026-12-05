@@ -20,9 +20,7 @@ class enrol_smartcohort_plugin extends enrol_plugin {
         $course = $manager->get_course();
         $context = context_course::instance($course->id);
         if ($course->id == SITEID || !enrol_is_enabled('smartcohort') ||
-                !has_capability('enrol/smartcohort:enrol', $context) ||
-                !has_capability('moodle/course:viewparticipants', $context) ||
-                !has_capability('moodle/role:assign', $context)) { return null; }
+                !\enrol_smartcohort\local\access::can_open($context)) { return null; }
         $url = new moodle_url('/enrol/smartcohort/manage.php', ['id'=>$course->id]);
         $PAGE->requires->js(new moodle_url('/enrol/smartcohort/launcher.js'));
         $button = new enrol_user_button($url, get_string('enrolbutton','enrol_smartcohort'), 'get');
